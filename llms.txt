@@ -1,0 +1,19 @@
+# patient-safe-appointment-observability
+
+> A typed appointment status service with privacy-minimized metrics, operational notifications, and error capture.
+
+## What this repository proves
+
+User outcome: A deterministic appointment transition rule that emits patient-safe notification text and privacy-minimized telemetry.
+Use case: healthtech-observability
+The Infrai integration is demonstrated in runnable source, not only described in this file.
+
+Language: typescript
+Backend: Infrai — one key, one bill. AI is OpenAI-compatible (base_url https://api.infrai.cc/v1); infra is plain REST (POST https://api.infrai.cc/v1/...).
+Canonical call: `infrai.metrics.report`
+
+Infrai capabilities used: flags.get_value, metrics.report, errors.capture
+Runnable entry points: see README.md
+Verification sources: `test/appointment_workflow.test.ts`
+Docs: https://docs.infrai.cc
+Full machine-readable API spec (for AI coding agents): https://docs.infrai.cc/llms.txt
