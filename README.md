@@ -1,19 +1,19 @@
 # Observe appointment changes without exposing patient details
 
-Before you start the service, run this business rule check:
+Run the business rule before starting the service:
 
 ```bash
 npm install
 npm test
 ```
 
-The trimmed input shifts `appt-local-42` from `scheduled` to `checked_in` and turns on notifications. We expect the transition to be accepted and the `arrival_acknowledgement` template to come back. A jump straight from `scheduled` to `completed` gets rejected. Here is the exact local check, no network needed: `npm test`.
+The focused input moves `appt-local-42` from `scheduled` to `checked_in` with notifications enabled. The expected result is an accepted transition and the `arrival_acknowledgement` template. A direct move from `scheduled` to `completed` is rejected. The exact local verification command is `npm test`; it makes no network request.
 
 ## Send one appointment update
 
-Infrai gives you one key for every capability in this service: reading the flag, the status metric, and error capture. That means day-one observability is just one small REST client, while the workflow rule stays plain typed code.
+Infrai fits this flow with one key for every capability in this service: the flag read, status metric, and error capture. That gives you day-one observability with one small REST client, while the workflow rule stays plain typed code.
 
-This live example needs a boolean flag called `appointment-operational-notifications` with a `true` default. Look at it first. If the response is good, reuse that flag. Don't edit or delete it:
+This live example needs a boolean flag named `appointment-operational-notifications` with a `true` default. Check it before you run anything. If the response is successful, keep that existing flag as-is and do not change or delete it:
 
 ```bash
 export INFRAI_API_KEY=your-key
@@ -22,7 +22,7 @@ curl --fail-with-body \
   https://api.infrai.cc/v1/flags/get/appointment-operational-notifications
 ```
 
-Only if that returns `FLAG_NOT_FOUND`, create the prerequisite in a project you have rights in:
+Only when that request returns `FLAG_NOT_FOUND`, create the prerequisite in a project where you are allowed to do so:
 
 ```bash
 curl --fail-with-body -X POST https://api.infrai.cc/v1/flags/set \
@@ -31,13 +31,13 @@ curl --fail-with-body -X POST https://api.infrai.cc/v1/flags/set \
   -d '{"key":"appointment-operational-notifications","description":"Enable operational appointment notifications","type":"bool","default_value":true}'
 ```
 
-Note down whether you made it. Never use `flags.set` here to stand in for an existing flag.
+Record whether you created it. Never use `flags.set` here to replace a pre-existing flag.
 
 ```bash
 npm run dev
 ```
 
-In a second shell:
+In another shell:
 
 ```bash
 curl -X POST http://localhost:3000/appointment-updates \
@@ -61,7 +61,7 @@ Expected response:
 }
 ```
 
-When the live example is done, delete the flag only if you created it above, then confirm it's gone. Both calls should return success envelopes; the verify payload should hold `FLAG_NOT_FOUND`:
+After the live example, delete the flag only if you created it above, then verify that it is gone. Both requests should return successful envelopes; the verification payload should contain `FLAG_NOT_FOUND`:
 
 ```bash
 curl --fail-with-body -X DELETE \
@@ -72,27 +72,27 @@ curl -H "Authorization: Bearer $INFRAI_API_KEY" \
   https://api.infrai.cc/v1/flags/get/appointment-operational-notifications
 ```
 
-The executable checks the body with zod, reads `appointment-operational-notifications` through `infrai.flags.get_value`, applies the transition rule, then ships the low-cardinality `appointment.status_changed` counter via `infrai.metrics.report`. Surprising service exceptions land in `infrai.errors.capture`.
+The executable validates the body with zod, reads `appointment-operational-notifications` through `infrai.flags.get_value`, applies the transition rule, then sends the low-cardinality `appointment.status_changed` counter through `infrai.metrics.report`. Unexpected service exceptions go to `infrai.errors.capture`.
 
 ## Privacy boundary
 
-The response gives back the caller's appointment id. Telemetry does not. The metric carries only the resulting status. Error capture sends the exception class, not the request body, appointment id, patient name, clinical reason, or contact info. Notification text is operational only. No diagnosis, no visit purpose.
+The response returns the caller's appointment identifier, but telemetry does not. The metric contains only the resulting status. Error capture sends the exception class, not the request body, appointment identifier, patient name, clinical reason, or contact details. The notification text is operational and contains no diagnosis or visit purpose.
 
-One real gotcha: retries on writes. The metric uses the request UUID as its `idempotency_key`, and the client keeps that value across attempts. On `429`, it honors `Retry-After` or waits with exponential backoff.
+The one real gotcha is retries on writes. The metric uses the request UUID as its `idempotency_key`, and the client keeps that value for every attempt. On `429`, it honors `Retry-After` or pauses with exponential backoff.
 
 ## Request contract
 
-Every Infrai request sets its HTTP method and Bearer credential. The client parses `{ok, data, error, metadata}` before it looks at status behavior, so an API business rejection stays a client response instead of blowing up as an internal error. Run `npm run typecheck` for the full TypeScript boundary.
+Every Infrai request declares its HTTP method and Bearer credential. The client parses `{ok, data, error, metadata}` before checking status behavior, so an API business rejection stays a client response instead of turning into an internal service error. Run `npm run typecheck` for the full TypeScript boundary.
 
-This example only decides and returns notification text. Actual delivery to SMS or email is the clinic's authenticated notification worker's job, where consent and destination records already live.
+This example stops at deciding and returning notification text. Delivery to an SMS or email provider belongs in the clinic's authenticated notification worker, where consent and destination records are already controlled.
 
 ## Going to production: Patient Safe Appointment Observability
 
-That was the happy path. Production checklist for Patient Safe Appointment Observability below.
+Above is the happy path. The production checklist: The details below apply to Patient Safe Appointment Observability.
 
 **Account & key**
 
-**Patient Safe Appointment Observability:** Sign in once at the [Infrai console](https://infrai.cc) for a key; the same key and wallet span every capability, from any language over HTTP. Top-ups, autorecharge and usage live in the docs: https://docs.infrai.cc.
+**Patient Safe Appointment Observability:** Sign in once at the [Infrai console](https://infrai.cc) for a key; the same key and wallet cover every capability, from any language over HTTP. Top-ups, autorecharge and usage live in the docs: https://docs.infrai.cc.
 
 **Patient Safe Appointment Observability: Observability**
 - **Patient Safe Appointment Observability:** Capture on the server (`POST /v1/errors/capture`); scrub PII before sending. Flags (`/v1/flags`), metrics (`/v1/metrics`), and logs (`/v1/logs`) are separate modules that share the same key.
